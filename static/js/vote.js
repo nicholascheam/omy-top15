@@ -51,9 +51,25 @@ document.addEventListener("DOMContentLoaded", function() {
             .then(data => {
                 searchResults.innerHTML = "";
                 data.results.forEach(player => {
-                    if (player.osu_user_id == CURRENT_OSU_ID) return;
+                    // If the player is currently in the right column, skip them
                     if (document.getElementById(`player-${player.id}`)) return;
-                    searchResults.appendChild(createPlayerCard(player));
+
+                    const div = createPlayerCard(player);
+
+                    // THE NEW LOGIC: Gray out the current user
+                    if (player.osu_user_id == CURRENT_OSU_ID) {
+                        div.style.opacity = "0.5";
+                        div.style.cursor = "not-allowed";
+                        div.style.pointerEvents = "none"; // Prevents clicking and dragging
+                        
+                        // Add a "(You)" label next to the name
+                        const nameEl = div.querySelector('.card-header strong');
+                        if (nameEl) {
+                            nameEl.innerHTML += ' <span style="color: #ff66aa; font-size: 0.8em;">(You)</span>';
+                        }
+                    }
+                    
+                    searchResults.appendChild(div);
                 });
             });
     }

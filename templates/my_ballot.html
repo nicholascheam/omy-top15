@@ -66,6 +66,11 @@
                     {% if has_active_link %}🔄 New Link{% else %}🔗 Generate Link{% endif %}
                 </button>
             </form>
+
+            <form method="POST" action="{% url 'delete_ballot' %}" style="margin: 0;" onsubmit="return confirm('WARNING: Are you sure you want to completely delete your vote? You will have to start over.');">
+                {% csrf_token %}
+                <button type="submit" style="display: inline-flex; align-items: center; height: 40px; padding: 0 20px; background-color: #6c757d; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600;">🗑️ Delete Vote</button>
+            </form>
         </div>
 
         <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">

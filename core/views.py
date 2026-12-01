@@ -19,6 +19,7 @@ from core.decorators import osu_login_required
 from core.throttling import rate_limit
 from core.flags import check_ballot_flags
 from core.export import refresh_final_pp, reflag_below_threshold, generate_export_zip
+from PIL import Image, ImageDraw
 from core.osu import (
     OSU_CLIENT_ID, 
     OSU_CLIENT_SECRET, 
@@ -406,7 +407,6 @@ def create_share(request):
     return redirect("my_ballot")
 
 def public_share(request, token):
-    # 1. Look up the ShareLink by token. If it doesn't exist or is revoked, 404.
     try:
         share_link = ShareLink.objects.get(token=token, revoked=False)
     except ShareLink.DoesNotExist:
@@ -416,11 +416,20 @@ def public_share(request, token):
     cycle = ballot.cycle
     entries = ballot.entries.select_related("player").order_by("rank_position")
 
-    # Note: We intentionally do NOT pass comments or user identity here.
+    # --- NEW: Fetch the voter's comments ---
+    comments = Comment.objects.filter(user=ballot.user, cycle=cycle)
+    comment_dict = {c.player_id: c.body for c in comments}
+    
+    # Attach the comment to each entry
+    for entry in entries:
+        entry.comment_body = comment_dict.get(entry.player_id, "")
+    # ---------------------------------------
+
     return render(request, "share_public.html", {
         "ballot": ballot,
         "entries": entries,
-        "cycle": cycle
+        "cycle": cycle,
+        "share_link": share_link
     })
 
 @osu_login_required
@@ -615,3 +624,74 @@ def export_results(request):
 
 def about(request):
     return render(request, "about.html")
+
+@osu_login_required
+def delete_ballot(request):
+    if request.method == "POST":
+        active_cycle = VotingCycle.get_active()
+        if active_cycle:
+            # This deletes the Ballot and cascades to delete all BallotEntries
+            Ballot.objects.filter(user=request.osu_user, cycle=active_cycle).delete()
+            # Optional: also delete their comments for this cycle
+            Comment.objects.filter(user=request.osu_user, cycle=active_cycle).delete()
+        return redirect("vote") # Send them back to voting
+    return HttpResponse("POST required", status=405)
+
+def share_og_image(request, token):
+    try:
+        share_link = ShareLink.objects.get(token=token, revoked=False)
+    except ShareLink.DoesNotExist:
+        return HttpResponse("Not found", status=404)
+
+    entries = share_link.ballot.entries.select_related("player").order_by("rank_position")
+    
+    # Create a blank dark image (1200x630 is the standard size for Discord/Social embeds)
+    width, height = 1200, 630
+    bg_color = (18, 18, 18) # Matches your dark mode background
+    img = Image.new("RGB", (width, height), color=bg_color)
+    
+    # Grid settings (15 players = 5 columns, 3 rows)
+    cols, rows = 5, 3
+    avatar_size = 120
+    padding = 30
+    
+    # Calculate starting position to center the grid
+    total_w = cols * avatar_size + (cols - 1) * padding
+    total_h = rows * avatar_size + (rows - 1) * padding
+    start_x = (width - total_w) // 2
+    start_y = (height - total_h) // 2
+
+    for index, entry in enumerate(entries):
+        col = index % cols
+        row = index // cols
+        
+        x = start_x + col * (avatar_size + padding)
+        y = start_y + row * (avatar_size + padding)
+        
+        try:
+            # Download the avatar
+            resp = requests.get(entry.player.avatar_url, timeout=3)
+            avatar = Image.open(io.BytesIO(resp.content)).convert("RGBA")
+            
+            # Resize and crop to a square
+            avatar = avatar.resize((avatar_size, avatar_size), Image.Resampling.LANCZOS)
+            
+            # Create a circular mask
+            mask = Image.new("L", (avatar_size, avatar_size), 0)
+            draw = ImageDraw.Draw(mask)
+            draw.ellipse((0, 0, avatar_size, avatar_size), fill=255)
+            
+            # Paste the avatar onto the background using the mask
+            img.paste(avatar, (x, y), mask)
+            
+        except Exception:
+            # If an avatar fails to download, draw a grey circle
+            draw = ImageDraw.Draw(img)
+            draw.ellipse((x, y, x + avatar_size, y + avatar_size), fill=(80, 80, 80))
+
+    # Save the final image to a byte buffer
+    buffer = io.BytesIO()
+    img.save(buffer, format="PNG")
+    buffer.seek(0)
+    
+    return HttpResponse(buffer, content_type="image/png")

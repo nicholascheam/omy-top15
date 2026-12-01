@@ -17,4 +17,6 @@ urlpatterns = [
     path("s/<str:token>", views.public_share, name="public_share"),
     path("my-ballot/share/revoke", views.revoke_share, name="revoke_share"),
     path("about", views.about, name="about"),
+    path("my-ballot/delete", views.delete_ballot, name="delete_ballot"),
+    path("s/<str:token>/og-image.png", views.share_og_image, name="share_og_image"),
 ]

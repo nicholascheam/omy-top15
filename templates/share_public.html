@@ -1,28 +1,76 @@
 {% extends "base.html" %}
 {% block extra_head %}
     <meta property="og:title" content="{{ ballot.user.username }}'s Top 15 - {{ cycle.name }}">
-    <meta property="og:description" content="Check out my Top 15 Malaysian osu! players!">
+    <meta property="og:description" content="Check out my Top 15 osu! Malaysia players!">
+
+    <!-- Open Graph / Discord -->
     <meta property="og:type" content="website">
-    <!-- Add og:image here later if you have a site logo -->
+    <meta property="og:url" content="https://omy.sh145.site/s/{{ share_link.token }}">
+    <meta property="og:title" content="{{ ballot.user.username }}'s Top 15 - {{ cycle.name }}">
+    <meta property="og:description" content="Check out {{ ballot.user.username }}'s Top 15 osu! Malaysia players!">
+    <meta property="og:image" content="https://omy.sh145.site/s/{{ share_link.token }}/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ ballot.user.username }}'s Top 15 - {{ cycle.name }}">
+    <meta name="twitter:description" content="Check out {{ ballot.user.username }}'s Top 15 osu! Malaysia players!">
+    <meta name="twitter:image" content="https://omy.sh145.site/s/{{ share_link.token }}/og-image.png">
 {% endblock %}
 {% block content %}
-    <div class="container">
+<div class="container">
     <div style="text-align: center; margin-bottom: 30px;">
         <h2>{{ ballot.user.username }}'s Top 15</h2>
         <p style="color: #666;">Voting Cycle: {{ cycle.name }}</p>
     </div>
 
-    <div style="max-width: 600px; margin: 0 auto;">
+    <!-- NEW: AVATAR GRID -->
+    <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 15px; margin-bottom: 40px; max-width: 800px; margin-left: auto; margin-right: auto;">
         {% for entry in entries %}
-            <div style="display: flex; align-items: center; padding: 15px; border-bottom: 1px solid #eee;">
-                <div style="font-size: 1.5em; font-weight: bold; color: #007bff; width: 60px;">#{{ entry.rank_position }}</div>
-                <img src="{{ entry.player.avatar_url }}" style="width: 40px; height: 40px; border-radius: 50%; margin-right: 15px;">
-                <div>
-                    <strong style="font-size: 1.1em;">{{ entry.player.username }}</strong>
-                    <div style="color: #666; font-size: 0.9em;">{{ entry.player.current_pp }}pp</div>
+            <div style="text-align: center; width: 80px;">
+                <div style="position: relative; display: inline-block;">
+		    <img src="{{ entry.player.avatar_url }}" alt="{{ entry.player.username }}" style="width: 65px; height: 65px; border-radius: 50%; border: 3px solid {% if entry.rank_position == 1 %}#ffd700{% elif entry.rank_position == 2 %}#c0c0c0{% elif entry.rank_position == 3 %}#cd7f32{% else %}var(--border-color){% endif %}; object-fit: cover;">
+
+                    <!-- The Rank Badge over the avatar -->
+                    <div style="position: absolute; bottom: -5px; right: 0; background: #ff66aa; color: white; border-radius: 50%; width: 24px; height: 24px; font-size: 12px; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 2px solid var(--card-bg);">
+                        #{{ entry.rank_position }}
+                    </div>
+                </div>
+                <!-- Player Name under the avatar -->
+                <div style="font-size: 0.85em; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: bold; color: var(--text-color);">
+                    {{ entry.player.username }}
                 </div>
             </div>
         {% endfor %}
     </div>
+
+    <!-- The existing text list -->
+    <div style="max-width: 600px; margin: 0 auto;">
+        {% for entry in entries %}
+            <div style="display: flex; align-items: flex-start; padding: 15px; border-bottom: 1px solid var(--border-color);">
+                <!-- Rank -->
+                <div style="font-size: 1.5em; font-weight: bold; color: #ff66aa; width: 60px; padding-top: 5px;">#{{ entry.rank_position }}</div>
+                
+                <!-- Avatar -->
+                <img src="{{ entry.player.avatar_url }}" style="width: 40px; height: 40px; border-radius: 50%; margin-right: 15px; margin-top: 5px;">
+                
+                <!-- Player Info & Comment -->
+                <div style="flex-grow: 1;">
+                    <strong style="font-size: 1.1em;">{{ entry.player.username }}</strong>
+                    <div style="color: #666; font-size: 0.9em; margin-bottom: 8px;">
+                        {% if entry.player.country_rank %}#{{ entry.player.country_rank }} MY • {% endif %}{{ entry.player.current_pp }}pp
+                    </div>
+                    
+                    <!-- NEW: The Comment -->
+                    {% if entry.comment_body %}
+                        <div style="font-style: italic; color: var(--text-color); background: var(--input-bg); padding: 10px; border-radius: 5px; border-left: 3px solid #ff66aa; font-size: 0.95em;">
+                            "{{ entry.comment_body }}"
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
     </div>
+</div>
 {% endblock %}
