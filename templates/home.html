@@ -3,6 +3,12 @@
 
 {% block content %}
 <div class="container-wide">
+    {% if my_ballot and my_ballot.is_voided %}
+    <div style="background-color: #fff3cd; color: #856404; padding: 15px 20px; margin-bottom: 20px; border: 1px solid #ffeeba; border-radius: 5px;">
+        <strong>⚠️ Your ballot for this cycle was voided.</strong>
+        <a href="{% url 'my_ballot' %}" style="color: #856404; text-decoration: underline; margin-left: 8px;">See the reason →</a>
+    </div>
+    {% endif %}
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
         
         <!-- LEFT COLUMN: Status & Call to Action -->

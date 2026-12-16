@@ -67,8 +67,8 @@
             <h3 style="color: #dc3545; margin-top: 0;">Void this Ballot</h3>
             <form method="POST" action="{% url 'review_void' ballot.id %}">
                 {% csrf_token %}
-                <label for="void_reason" style="display: block; margin-bottom: 5px;">Reason for voiding (optional, but good for records):</label>
-                <input type="text" name="void_reason" id="void_reason" style="width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px;" placeholder="e.g., Contains inactive player, obvious bot...">
+                <label for="void_reason" style="display: block; margin-bottom: 5px;">Reason for voiding (required — this is shown to the voter):</label>
+                <textarea name="void_reason" id="void_reason" required rows="2" style="width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px;" placeholder="e.g., Contains inactive player, obvious bot..."></textarea>
                 
                 <!-- ADD THIS CHECKBOX -->
                 <div style="margin-bottom: 15px;">

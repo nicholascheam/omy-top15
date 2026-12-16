@@ -30,7 +30,9 @@
         {% for entry in entries %}
             <div style="text-align: center; width: 80px;">
                 <div style="position: relative; display: inline-block;">
-		    <img src="{{ entry.player.avatar_url }}" alt="{{ entry.player.username }}" style="width: 65px; height: 65px; border-radius: 50%; border: 3px solid {% if entry.rank_position == 1 %}#ffd700{% elif entry.rank_position == 2 %}#c0c0c0{% elif entry.rank_position == 3 %}#cd7f32{% else %}var(--border-color){% endif %}; object-fit: cover;">
+		    <a href="https://osu.ppy.sh/users/{{ entry.player.osu_user_id }}" target="_blank" style="text-decoration: none;">
+			<img src="{{ entry.player.avatar_url }}" alt="{{ entry.player.username }}" style="width: 65px; height: 65px; border-radius: 50%; border: 3px solid {% if entry.rank_position == 1 %}#ffd700{% elif entry.rank_position == 2 %}#c0c0c0{% elif entry.rank_position == 3 %}#cd7f32{% else %}var(--border-color){% endif %}; object-fit: cover; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+		    </a>
 
                     <!-- The Rank Badge over the avatar -->
                     <div style="position: absolute; bottom: -5px; right: 0; background: #ff66aa; color: white; border-radius: 50%; width: 24px; height: 24px; font-size: 12px; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 2px solid var(--card-bg);">

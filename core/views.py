@@ -12,6 +12,9 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_POST
 from django.db import transaction
+from django.db.models import Sum
+from django.core.paginator import Paginator
+from django.contrib import messages
 from core.export import reflag_below_threshold, refresh_final_pp
 from core.models import BallotAudit, BannedUser, OsuUser, Ballot, Player, ShareLink, VotingCycle, BallotEntry, Comment
 from core.forms import BallotForm
@@ -34,20 +37,22 @@ logger = logging.getLogger("core")
 def home(request):
     active_cycle = VotingCycle.get_active()
     has_ballot = False
+    my_ballot = None
     is_logged_in = "osu_user_id" in request.session
     next_cycle = None
-    
+
     if active_cycle and is_logged_in:
         user_id = request.session["osu_user_id"]
-        has_ballot = Ballot.objects.filter(user_id=user_id, cycle=active_cycle).exists()
+        my_ballot = Ballot.objects.filter(user_id=user_id, cycle=active_cycle).first()
+        has_ballot = my_ballot is not None
     elif not active_cycle:
-        # Look for the next draft cycle that starts in the future
         next_cycle = VotingCycle.objects.filter(status="draft", start_time__gt=timezone.now()).order_by("start_time").first()
 
     return render(request, "home.html", {
         "active_cycle": active_cycle,
         "next_cycle": next_cycle,
         "has_ballot": has_ballot,
+        "my_ballot": my_ballot,
         "is_logged_in": is_logged_in
     })
 
@@ -159,8 +164,16 @@ def vote(request):
             else:
                 with transaction.atomic():
                     flag_reason = check_ballot_flags(request, entries_data, comments_data, active_cycle)
+                    defaults = {"flag_reason": flag_reason}
+                    # If the voter is editing a previously-voided ballot, that edit
+                    # is their "appeal" — clear the void so the new ballot counts.
+                    if existing_ballot and existing_ballot.is_voided:
+                        defaults["is_voided"] = False
+                        defaults["void_reason"] = ""
+                        defaults["voided_by"] = None
+                        defaults["voided_at"] = None
                     ballot, created = Ballot.objects.update_or_create(
-                        user=request.osu_user, cycle=active_cycle, defaults={"flag_reason": flag_reason}
+                        user=request.osu_user, cycle=active_cycle, defaults=defaults
                     )
                     ballot.entries.all().delete()
                     
@@ -409,6 +422,8 @@ def create_share(request):
 def public_share(request, token):
     try:
         share_link = ShareLink.objects.get(token=token, revoked=False)
+        if share_link.ballot.is_voided:
+            return HttpResponse("This ballot has been voided.", status=410)
     except ShareLink.DoesNotExist:
         return HttpResponse("404 - Share link not found or revoked", status=404)
 
@@ -447,22 +462,43 @@ def revoke_share(request):
 
 @osu_login_required
 def review_list(request):
-    # Check if the user is an admin
     admin_ids_str = os.environ.get("ADMIN_OSU_IDS", "")
     admin_ids = [int(x.strip()) for x in admin_ids_str.split(",") if x.strip().isdigit()]
-    
     if request.osu_user.osu_user_id not in admin_ids:
         return HttpResponseForbidden("403 Forbidden: You are not an admin.")
 
-    # Get all ballots that have a non-empty flag_reason
-    flagged_ballots = Ballot.objects.exclude(flag_reason="").order_by("-submitted_at")
+    active_cycle = VotingCycle.get_active() or VotingCycle.objects.filter(status="closed").order_by('-end_time').first()
     
-    # Fetch all cycles, newest first
+    # 1. Calculate Current Top 15
+    top_players = []
+    if active_cycle:
+        top_players = BallotEntry.objects.filter(
+            ballot__cycle=active_cycle, 
+            ballot__is_voided=False
+        ).values('player__username', 'player__avatar_url', 'player__current_pp').annotate(
+            total_points=Sum('points')
+        ).order_by('-total_points')[:15]
+
+    # 2. Get Ballots (Filter by Flagged or All)
+    filter_type = request.GET.get('filter', 'flagged')
+    if filter_type == 'all' and active_cycle:
+        ballots_qs = Ballot.objects.filter(cycle=active_cycle).order_by("-submitted_at")
+    else:
+        ballots_qs = Ballot.objects.exclude(flag_reason="").order_by("-submitted_at")
+
+    # 3. Paginate (20 per page so it doesn't crash)
+    paginator = Paginator(ballots_qs, 20)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
     all_cycles = VotingCycle.objects.all().order_by('-start_time')
 
     return render(request, "admin_review_list.html", {
-        "flagged_ballots": flagged_ballots,
-        "all_cycles": all_cycles
+        "flagged_ballots": page_obj,
+        "top_players": top_players,
+        "active_cycle": active_cycle,
+        "filter_type": filter_type,
+        "all_cycles": all_cycles,
     })
 
 @osu_login_required
@@ -511,7 +547,8 @@ def review_void(request, ballot_id):
     # Get the reason from the form, default to a generic message if left blank
     reason = request.POST.get("void_reason", "").strip()
     if not reason:
-        reason = "Voided by admin without specific reason."
+        messages.error(request, "A reason is required to void a ballot — the voter will see it.")
+        return redirect("review_detail", ballot_id=ballot.id)
 
     # Update the ballot
     ballot.is_voided = True
@@ -519,6 +556,9 @@ def review_void(request, ballot_id):
     ballot.voided_by = request.osu_user
     ballot.voided_at = timezone.now()
     ballot.save()
+
+    # Also revoke any share links so a voided ballot can't be shared publicly
+    ShareLink.objects.filter(ballot=ballot).update(revoked=True)
 
     BallotAudit.objects.create(
         ballot=ballot,
@@ -557,6 +597,8 @@ def review_unvoid(request, ballot_id):
     ballot.voided_by = None
     ballot.voided_at = None
     ballot.save()
+
+    ShareLink.objects.filter(ballot=ballot).update(revoked=False)
 
     BallotAudit.objects.create(
         ballot=ballot,
@@ -640,6 +682,8 @@ def delete_ballot(request):
 def share_og_image(request, token):
     try:
         share_link = ShareLink.objects.get(token=token, revoked=False)
+        if share_link.ballot.is_voided:
+            return HttpResponse("Not found", status=404)
     except ShareLink.DoesNotExist:
         return HttpResponse("Not found", status=404)
 

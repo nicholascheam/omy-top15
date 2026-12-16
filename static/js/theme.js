@@ -1,23 +1,22 @@
 document.addEventListener("DOMContentLoaded", function() {
-    // 1. Check for saved theme
-    const savedTheme = localStorage.getItem("theme");
-    if (savedTheme === "dark") {
-        document.documentElement.setAttribute("data-theme", "dark");
-    }
-
-    // 2. Add toggle button to header
+    // Add toggle button to header
     const nav = document.querySelector("nav");
     if (nav) {
+        // Check what the inline script in <head> decided
+        const isCurrentlyDark = document.documentElement.getAttribute("data-theme") === "dark";
+
         const toggleBtn = document.createElement("a");
         toggleBtn.href = "#";
         toggleBtn.style.marginLeft = "15px";
         toggleBtn.style.fontSize = "1.2em";
-        toggleBtn.innerText = savedTheme === "dark" ? "☀️" : "🌙";
         
+        // Set the initial icon based on the current theme
+        toggleBtn.innerText = isCurrentlyDark ? "☀️" : "🌙";
+
         toggleBtn.addEventListener("click", function(e) {
             e.preventDefault();
             const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-            
+
             if (isDark) {
                 document.documentElement.removeAttribute("data-theme");
                 localStorage.setItem("theme", "light");

@@ -11,6 +11,22 @@
         }
     </script>
 
+    <!-- VOIDED BALLOT BANNER -->
+    {% if ballot and ballot.is_voided %}
+        <div style="background-color: #f8d7da; color: #721c24; padding: 20px; margin-bottom: 20px; border: 1px solid #f5c6cb; border-radius: 5px;">
+            <h3 style="margin-top: 0;">⚠️ Your ballot has been voided</h3>
+            <p><strong>Reason:</strong> {{ ballot.void_reason|default:"No reason provided." }}</p>
+            {% if ballot.voided_at %}
+                <p style="margin: 5px 0;"><small>Voided on {{ ballot.voided_at|date:"Y-m-d H:i" }} (MYT)</small></p>
+            {% endif %}
+            {% if ballot.voided_by %}
+                <p style="margin: 5px 0;"><small>Voided by {{ ballot.voided_by.username }}</small></p>
+            {% endif %}
+            <hr style="border-color: #f5c6cb;">
+            <p style="margin-bottom: 0;">This ballot is no longer counted in the results. If you believe this is a mistake, contact an admin.</p>
+        </div>
+    {% endif %}
+
     <!-- SUCCESS BANNER -->
     {% if request.GET.submitted == '1' %}
         <div style="background-color: #d4edda; color: #155724; padding: 20px; margin-bottom: 20px; border: 1px solid #c3e6cb; border-radius: 5px; text-align: center;">
